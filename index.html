@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>毛毛小秘書</title>
+<!-- 毛毛網頁版的入口：只負責 LINE 登入，再跟毛毛（Google Apps Script）拿畫面。這裡沒有任何資料或密碼。 -->
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f3f5f6;color:#1d2733}
+.hero{background:#0b6b3a;color:#fff;padding:16px 18px;font-size:21px;font-weight:800}
+#m{text-align:center;padding:30vh 24px 0;color:#556;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="hero">👷 毛毛小秘書</div>
+<div id="m">載入中…</div>
+<script>
+var LIFF_ID = '2013221105-Y1BJIW8z';
+var API = 'https://script.google.com/macros/s/AKfycbzkbA-dcIBqX-f2XWom0NrrRcpq5LGWsSmK_7XHzuP_LPlznIUVLglXsq40tCLbYlwi3g/exec';
+function msg(t) { document.getElementById('m').innerHTML = t; }
+liff.init({ liffId: LIFF_ID }).then(function () {
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  var tok = liff.getIDToken();
+  if (!tok) { msg('拿不到 LINE 身分，請關掉再打開一次'); return; }
+  return fetch(API + '?liffpage=1').then(function (r) { return r.text(); }).then(function (html) {
+    if (html.indexOf('__MODE__') === -1) { msg('毛毛還沒準備好，請稍後再試'); return; }
+    html = html.split('__TOKEN__').join(JSON.stringify(tok))
+               .split('__MODE__').join('"liff"')
+               .split('__API__').join(JSON.stringify(API));
+    document.open(); document.write(html); document.close();
+  });
+}).catch(function (e) {
+  msg('打不開：' + (e && e.message ? e.message : e) + '<br>請關掉再打開一次');
+});
+</script>
+</body>
+</html>
