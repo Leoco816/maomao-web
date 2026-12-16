@@ -19,18 +19,39 @@ body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
 var LIFF_ID = '2013221105-Y1BJIW8z';
 var API = 'https://script.google.com/macros/s/AKfycbzkbA-dcIBqX-f2XWom0NrrRcpq5LGWsSmK_7XHzuP_LPlznIUVLglXsq40tCLbYlwi3g/exec';
 function msg(t) { document.getElementById('m').innerHTML = t; }
+// 加快：畫面存在手機上，下次打開直接用（毛毛更新時，畫面自己會發現、換成新的）
+var cached = '';
+try { cached = localStorage.getItem('mmhtml') || ''; } catch (e) {}
+if (cached.indexOf('__MODE__') === -1) cached = '';
+// 手機上沒有存畫面：LINE 登入的同時就去拿，不用等
+var pageP = cached ? null : fetch(API + '?liffpage=1').then(function (r) { return r.text(); });
 liff.init({ liffId: LIFF_ID }).then(function () {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
   var tok = liff.getIDToken();
   if (!tok) { msg('拿不到 LINE 身分，請關掉再打開一次'); return; }
-  return fetch(API + '?liffpage=1').then(function (r) { return r.text(); }).then(function (html) {
-    if (html.indexOf('__MODE__') === -1) { msg('毛毛還沒準備好，請稍後再試'); return; }
+  var me = '';
+  try { me = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) {}
+  if (!/^U[0-9a-f]{32}$/.test(me)) me = '';
+  function show(html) {
     html = html.split('__TOKEN__').join(JSON.stringify(tok))
                .split('__MODE__').join('"liff"')
-               .split('__API__').join(JSON.stringify(API));
+               .split('__API__').join(JSON.stringify(API))
+               .split('__ME__').join(me);
     document.open(); document.write(html); document.close();
+  }
+  if (cached) {
+    // 保險：存著的畫面 20 秒還沒開起來，就丟掉，下次重新拿
+    setTimeout(function () { if (!window.HOME) { try { localStorage.removeItem('mmhtml'); } catch (e) {} } }, 20000);
+    show(cached);
+    return;
+  }
+  return pageP.then(function (html) {
+    if (html.indexOf('__MODE__') === -1) { msg('毛毛還沒準備好，請稍後再試'); return; }
+    try { localStorage.setItem('mmhtml', html); } catch (e) {}
+    show(html);
   });
 }).catch(function (e) {
+  try { localStorage.removeItem('mmhtml'); } catch (x) {}
   msg('打不開：' + (e && e.message ? e.message : e) + '<br>請關掉再打開一次');
 });
 </script>
